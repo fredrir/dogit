@@ -3,9 +3,9 @@ use std::ops::Range;
 use super::*;
 
 impl App {
-    pub(super) fn batchable_input(&self, waited: &ui_terminal::Waited) -> bool {
+    pub(super) fn batchable_input(&self, waited: &crate::terminal::Waited) -> bool {
         match waited {
-            ui_terminal::Waited::Event(Event::Mouse(MouseEvent {
+            crate::terminal::Waited::Event(Event::Mouse(MouseEvent {
                 kind:
                     MouseEventKind::Moved
                     | MouseEventKind::ScrollUp
@@ -14,13 +14,13 @@ impl App {
                     | MouseEventKind::ScrollRight,
                 ..
             })) => true,
-            ui_terminal::Waited::Event(Event::Key(key))
+            crate::terminal::Waited::Event(Event::Key(key))
                 if self.dialog.as_ref().and_then(Dialog::editor).is_some() =>
             {
                 key.code != KeyCode::Esc
                     && !(key.modifiers.is_empty() && key.code == KeyCode::Enter)
             }
-            ui_terminal::Waited::Event(Event::Key(key))
+            crate::terminal::Waited::Event(Event::Key(key))
                 if self.dialog.is_none() && self.view.focus == Focus::Navigator =>
             {
                 matches!(
@@ -98,7 +98,7 @@ impl App {
         &mut self,
         mut key: KeyEvent,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         if key.kind == KeyEventKind::Release {
             return Ok(());
@@ -404,7 +404,7 @@ impl App {
         &mut self,
         right: bool,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         match self.view.focus {
             Focus::Navigator => {
@@ -816,7 +816,7 @@ impl App {
         &mut self,
         event: MouseEvent,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         if matches!(
             event.kind,

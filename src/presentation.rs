@@ -630,7 +630,7 @@ fn run(
         command.stdin(Stdio::null());
     }
     let output =
-        crate::process::capture(&mut command, cancel, None).map_err(|error| error.to_string())?;
+        crate::process::capture(command, cancel, None).map_err(|error| error.to_string())?;
     cancelled(cancel)?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());

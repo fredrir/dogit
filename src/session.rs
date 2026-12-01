@@ -1,28 +1,45 @@
-use std::io::{self, Write};
+use std::io::{self, Stdout, Write};
 
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
-    EnableFocusChange, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    EnableFocusChange, EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
+use crossterm::terminal::{
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+};
+use ratatui::Terminal;
+
+use crate::terminal::{Backend, MouseCapture, SgrWriter};
 
 pub struct Session {
-    screen: ui_terminal::Alternate,
+    terminal: Terminal<Backend<Stdout>>,
     keyboard_flags: Option<KeyboardEnhancementFlags>,
-    mouse_capture: ui_terminal::MouseCapture,
+    mouse_capture: MouseCapture,
     editor_selection: bool,
 }
 
 impl Session {
-    pub fn new(mouse: ui_terminal::MouseCapture) -> io::Result<Self> {
+    pub fn new(mouse: MouseCapture) -> io::Result<Self> {
+        enable_raw_mode()?;
+        crate::theme::query_background();
+        let terminal = match enter(mouse) {
+            Ok(terminal) => terminal,
+            Err(error) => {
+                let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
+                let _ = disable_raw_mode();
+                return Err(error);
+            }
+        };
         let mut session = Self {
-            screen: ui_terminal::Alternate::new(mouse)?,
+            terminal,
             keyboard_flags: None,
             mouse_capture: mouse,
             editor_selection: false,
         };
-        if mouse == ui_terminal::MouseCapture::Disabled {
+        session.terminal.hide_cursor()?;
+        if mouse == MouseCapture::Disabled {
             execute!(io::stdout(), DisableMouseCapture)?;
         }
         execute!(io::stdout(), EnableBracketedPaste, EnableFocusChange)?;
@@ -49,19 +66,15 @@ impl Session {
         Ok(())
     }
 
-    pub fn terminal(&mut self) -> &mut ratatui::Terminal<ui_terminal::Backend<io::Stdout>> {
-        self.screen.terminal()
+    pub fn terminal(&mut self) -> &mut Terminal<Backend<Stdout>> {
+        &mut self.terminal
     }
 
-    pub fn set_mouse_capture(&mut self, mouse: ui_terminal::MouseCapture) -> io::Result<()> {
+    pub fn set_mouse_capture(&mut self, mouse: MouseCapture) -> io::Result<()> {
         if self.mouse_capture != mouse {
             match mouse {
-                ui_terminal::MouseCapture::Enabled => {
-                    execute!(io::stdout(), crossterm::event::EnableMouseCapture)?;
-                }
-                ui_terminal::MouseCapture::Disabled => {
-                    execute!(io::stdout(), DisableMouseCapture)?;
-                }
+                MouseCapture::Enabled => execute!(io::stdout(), EnableMouseCapture)?,
+                MouseCapture::Disabled => execute!(io::stdout(), DisableMouseCapture)?,
             }
             self.mouse_capture = mouse;
         }
@@ -80,6 +93,15 @@ impl Session {
     }
 }
 
+fn enter(mouse: MouseCapture) -> io::Result<Terminal<Backend<Stdout>>> {
+    let mut stdout = io::stdout();
+    match mouse {
+        MouseCapture::Enabled => execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?,
+        MouseCapture::Disabled => execute!(stdout, EnterAlternateScreen)?,
+    }
+    Terminal::new(Backend::new(SgrWriter::new(stdout)))
+}
+
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = self.set_editor_selection(false);
@@ -87,5 +109,11 @@ impl Drop for Session {
             let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
         }
         let _ = execute!(io::stdout(), DisableBracketedPaste, DisableFocusChange);
+        let _ = self.terminal.show_cursor();
+        if self.mouse_capture == MouseCapture::Enabled {
+            let _ = execute!(self.terminal.backend_mut(), DisableMouseCapture);
+        }
+        let _ = execute!(self.terminal.backend_mut(), LeaveAlternateScreen);
+        let _ = disable_raw_mode();
     }
 }

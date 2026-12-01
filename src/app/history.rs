@@ -159,7 +159,7 @@ pub(super) struct History {
 }
 
 impl History {
-    pub(super) fn set_waker(&mut self, wake: ui_terminal::InputWake) {
+    pub(super) fn set_waker(&mut self, wake: crate::terminal::InputWake) {
         self.details.set_waker(wake.clone());
         self.github.set_waker(wake.clone());
         self.cached.set_waker(wake.clone());

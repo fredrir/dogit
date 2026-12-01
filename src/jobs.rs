@@ -9,7 +9,7 @@ struct Job<T> {
     generation: u64,
     cancel: Arc<AtomicBool>,
     work: Work<T>,
-    wake: Option<ui_terminal::InputWake>,
+    wake: Option<crate::terminal::InputWake>,
 }
 
 pub struct Worker<T> {
@@ -18,7 +18,7 @@ pub struct Worker<T> {
     output: Receiver<(u64, T)>,
     cancel: Arc<AtomicBool>,
     generation: u64,
-    wake: Option<ui_terminal::InputWake>,
+    wake: Option<crate::terminal::InputWake>,
 }
 
 impl<T: Send + 'static> Default for Worker<T> {
@@ -54,7 +54,7 @@ impl<T: Send + 'static> Default for Worker<T> {
 }
 
 impl<T: Send + 'static> Worker<T> {
-    pub fn set_waker(&mut self, wake: ui_terminal::InputWake) {
+    pub fn set_waker(&mut self, wake: crate::terminal::InputWake) {
         self.wake = Some(wake);
     }
 

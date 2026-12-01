@@ -1264,11 +1264,9 @@ fn run(
         command.stdin(Stdio::null());
     }
     let output =
-        crate::process::capture(&mut command, cancel, None).map_err(|error| {
-            match error.kind() {
-                std::io::ErrorKind::NotFound => format!("Executable unavailable: {error}"),
-                _ => error.to_string(),
-            }
+        crate::process::capture(command, cancel, None).map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => format!("Executable unavailable: {error}"),
+            _ => error.to_string(),
         })?;
     if output.status.success() || (allow_difference && output.status.code() == Some(1)) {
         Ok(output.stdout)

@@ -406,15 +406,12 @@ fn dim_badge_style() -> Style {
     if color_depth() == ColorDepth::Ansi16 {
         return appearance.bg(Color::DarkGray);
     }
-    let backdrop = Palette::current()
-        .background(Role::Background)
-        .rgb()
-        .unwrap_or([0; 3]);
-    let muted = palette().color(Role::Muted).rgb().unwrap_or([128; 3]);
+    let backdrop = theme::background();
+    let muted = Role::Muted.color().rgb();
     let channels: [u8; 3] = std::array::from_fn(|index| {
         (f64::from(backdrop[index]) * 0.7 + f64::from(muted[index]) * 0.3).round() as u8
     });
-    appearance.bg(ui_theme::Color::Rgb(channels[0], channels[1], channels[2])
+    appearance.bg(theme::Color::Rgb(channels[0], channels[1], channels[2])
         .at_depth(color_depth())
         .ratatui())
 }
@@ -457,11 +454,11 @@ pub(super) fn badge_style(appearance: Style, depth: ColorDepth) -> Style {
                 Color::Indexed(index) => index,
                 _ => 7,
             };
-            ui_theme::Color::Ansi(index).rgb().unwrap_or([192; 3])
+            theme::Color::Ansi(index).rgb()
         }
     };
     let quantized = |channels: [u8; 3]| {
-        let color = ui_theme::Color::Rgb(channels[0], channels[1], channels[2]);
+        let color = theme::Color::Rgb(channels[0], channels[1], channels[2]);
         let Some(hue) = badge_hue(channels).filter(|_| depth != ColorDepth::TrueColor) else {
             return color.at_depth(depth);
         };
@@ -472,8 +469,8 @@ pub(super) fn badge_style(appearance: Style, depth: ColorDepth) -> Style {
         };
         range
             .filter_map(|index| {
-                let candidate = ui_theme::Color::Ansi(index as u8);
-                let rgb = candidate.rgb()?;
+                let candidate = theme::Color::Ansi(index as u8);
+                let rgb = candidate.rgb();
                 let distance = (badge_hue(rgb)? - hue).abs();
                 if distance.min(6.0 - distance) > 0.5 {
                     return None;
@@ -506,9 +503,8 @@ pub(super) fn badge_style(appearance: Style, depth: ColorDepth) -> Style {
         });
         0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     };
-    let contrast = |background: ui_theme::Color, foreground: ui_theme::Color| {
-        (luminance(background.rgb().unwrap_or([255; 3])) + 0.05)
-            / (luminance(foreground.rgb().unwrap_or([0; 3])) + 0.05)
+    let contrast = |background: theme::Color, foreground: theme::Color| {
+        (luminance(background.rgb()) + 0.05) / (luminance(foreground.rgb()) + 0.05)
     };
     let mut background = tint(0.65);
     let mut foreground = shade(0.35);

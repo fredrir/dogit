@@ -7,10 +7,10 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph, Widget};
-use ui_theme::{ColorDepth, Palette, Role};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::diff::{DiffSide, ExactDiff, LineKind};
+use crate::theme::{self, ColorDepth, Role};
 
 mod branches;
 mod chrome;
@@ -184,8 +184,8 @@ impl From<&str> for ConfirmationDetail {
     }
 }
 
-impl From<&ui_widgets::EditorBuffer> for EditorView {
-    fn from(editor: &ui_widgets::EditorBuffer) -> Self {
+impl From<&crate::editor::EditorBuffer> for EditorView {
+    fn from(editor: &crate::editor::EditorBuffer) -> Self {
         Self {
             value: editor.as_str().into(),
             cursor: editor.cursor(),
@@ -449,43 +449,26 @@ pub fn canvas_width(area: Rect, state: &ViewState, inspecting_commit: bool) -> u
     area.width.saturating_sub(navigator + 1)
 }
 
-fn palette() -> &'static Palette {
-    static PALETTE: OnceLock<Palette> = OnceLock::new();
-    PALETTE.get_or_init(|| {
-        Palette::from_json(
-            r##"{"version":1,"profile":"dogit","dark":true,"colors":{"fg":"#edf3f8"},"ui":{"foreground":"#edf3f8","muted":"#b0bdcc","accent":"#82d7e9","success":"#83dca2","warning":"#f4c66a","danger":"#f4c66a","info":"#edf3f8","border":"#53667e","selection_foreground":"#edf3f8","selection_background":"#293d50","surface":"#1d2b39","diff_added":"#83dca2","diff_removed":"#ff8c87","diff_context":"#edf3f8","diff_header":"#b0bdcc","ours":"#edf3f8","theirs":"#edf3f8","conflict":"#f4c66a","panel_foreground":"#edf3f8","surface_foreground":"#edf3f8","focus":"#82d7e9"}}"##,
-        )
-        .unwrap_or_default()
-    })
-}
-
 fn color_depth() -> ColorDepth {
     static DEPTH: OnceLock<ColorDepth> = OnceLock::new();
     *DEPTH.get_or_init(ColorDepth::detect)
 }
 
 fn style(role: Role) -> Style {
-    style_at_depth(role, color_depth())
-}
-
-fn style_at_depth(role: Role, depth: ColorDepth) -> Style {
-    let appearance = palette()
-        .style(role)
-        .bg(Color::Reset)
-        .remove_modifier(Modifier::REVERSED | Modifier::BOLD);
-    if depth != ColorDepth::Ansi16 {
-        return appearance;
-    }
-    let foreground = match role {
-        Role::Accent | Role::Focus => Color::LightCyan,
-        Role::Success | Role::DiffAdded => Color::LightGreen,
-        Role::DiffRemoved => Color::LightRed,
-        Role::Warning | Role::Danger | Role::Conflict => Color::Yellow,
-        Role::Border => Color::DarkGray,
-        Role::Muted | Role::DiffHeader => Color::Gray,
-        _ => Color::White,
+    let foreground = match (color_depth(), role) {
+        (ColorDepth::Ansi16, Role::Accent) => Color::LightCyan,
+        (ColorDepth::Ansi16, Role::Success | Role::DiffAdded) => Color::LightGreen,
+        (ColorDepth::Ansi16, Role::DiffRemoved) => Color::LightRed,
+        (ColorDepth::Ansi16, Role::Warning | Role::Danger) => Color::Yellow,
+        (ColorDepth::Ansi16, Role::Border) => Color::DarkGray,
+        (ColorDepth::Ansi16, Role::Muted | Role::DiffHeader) => Color::Gray,
+        (ColorDepth::Ansi16, _) => Color::White,
+        (depth, role) => role.color().at_depth(depth).ratatui(),
     };
-    appearance.fg(foreground)
+    Style::default()
+        .fg(foreground)
+        .bg(Color::Reset)
+        .remove_modifier(Modifier::REVERSED | Modifier::BOLD)
 }
 
 fn foreground(role: Role) -> Color {
@@ -496,10 +479,10 @@ fn file_side_style(side: DiffSide) -> Style {
     let color = match (side, color_depth()) {
         (DiffSide::Index, ColorDepth::Ansi16) => Color::LightGreen,
         (DiffSide::Worktree, ColorDepth::Ansi16) => Color::Yellow,
-        (DiffSide::Index, depth) => ui_theme::Color::Rgb(0x73, 0xc9, 0x91)
+        (DiffSide::Index, depth) => theme::Color::Rgb(0x73, 0xc9, 0x91)
             .at_depth(depth)
             .ratatui(),
-        (DiffSide::Worktree, depth) => ui_theme::Color::Rgb(0xe5, 0xba, 0x7d)
+        (DiffSide::Worktree, depth) => theme::Color::Rgb(0xe5, 0xba, 0x7d)
             .at_depth(depth)
             .ratatui(),
     };

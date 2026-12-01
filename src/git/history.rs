@@ -24,7 +24,7 @@ impl Repo {
         spec.mutates = false;
         let mut command = self.command(&spec);
         command.stdin(Stdio::from(input));
-        super::text(&super::capture(&mut command, self.cancellation.as_deref())?)
+        super::text(&super::capture(command, self.cancellation.as_deref())?)
             .trim()
             .parse()
             .map_err(|_| GitError::new("Malformed commit count"))
@@ -56,7 +56,7 @@ impl CommitStream {
         revisions: Vec<String>,
         ordered: bool,
         page_size: usize,
-        wake: Option<ui_terminal::InputWake>,
+        wake: Option<crate::terminal::InputWake>,
     ) -> Self {
         let (sender, pages) = bounded(1);
         let cancel = Arc::new(AtomicBool::new(false));
@@ -101,7 +101,7 @@ fn send(
     sender: &Sender<Result<Vec<Commit>, GitError>>,
     mut page: Result<Vec<Commit>, GitError>,
     cancel: &AtomicBool,
-    wake: Option<&ui_terminal::InputWake>,
+    wake: Option<&crate::terminal::InputWake>,
 ) -> io::Result<()> {
     loop {
         crate::process::check_cancel(Some(cancel))?;
@@ -127,7 +127,7 @@ fn read(
     page_size: usize,
     cancel: &AtomicBool,
     sender: &Sender<Result<Vec<Commit>, GitError>>,
-    wake: Option<&ui_terminal::InputWake>,
+    wake: Option<&crate::terminal::InputWake>,
 ) -> Result<(), GitError> {
     if revisions.is_empty() {
         return Ok(());
@@ -148,7 +148,7 @@ fn read(
     }
     let mut command = repo.command(&spec);
     command.stdin(Stdio::from(input));
-    let output = crate::process::stream(&mut command, Some(cancel), None, |mut reader| {
+    let output = crate::process::stream(command, Some(cancel), None, |mut reader| {
         let mut page = Vec::with_capacity(page_size);
         let mut record = Vec::new();
         let batch_bytes = reader.capacity();

@@ -59,7 +59,7 @@ impl Files {
 }
 
 impl Branches {
-    pub(super) fn set_waker(&mut self, wake: ui_terminal::InputWake) {
+    pub(super) fn set_waker(&mut self, wake: crate::terminal::InputWake) {
         self.files_worker.set_waker(wake.clone());
         self.overview_worker.set_waker(wake);
     }

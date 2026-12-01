@@ -124,13 +124,12 @@ pub(crate) fn load(repo: &crate::git::Repo, oid: &str, cancel: &AtomicBool) -> B
 }
 
 fn page(endpoint: &str, cancel: &AtomicBool) -> Option<Vec<u8>> {
-    capture(
-        Command::new("gh")
-            .args(["api", "--hostname", "github.com", endpoint])
-            .env("GH_PROMPT_DISABLED", "1"),
-        cancel,
-    )
-    .or_else(|| fetch(&format!("https://api.github.com/{endpoint}"), cancel))
+    let mut command = Command::new("gh");
+    command
+        .args(["api", "--hostname", "github.com", endpoint])
+        .env("GH_PROMPT_DISABLED", "1");
+    capture(command, cancel)
+        .or_else(|| fetch(&format!("https://api.github.com/{endpoint}"), cancel))
 }
 
 pub(crate) fn valid_avatar_url(url: &str) -> bool {
@@ -168,7 +167,7 @@ fn now() -> u64 {
         .map_or(0, |duration| duration.as_secs())
 }
 
-fn capture(command: &mut Command, cancel: &AtomicBool) -> Option<Vec<u8>> {
+fn capture(command: Command, cancel: &AtomicBool) -> Option<Vec<u8>> {
     if cancel.load(Ordering::Acquire) {
         return None;
     }
@@ -178,20 +177,19 @@ fn capture(command: &mut Command, cancel: &AtomicBool) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn fetch(url: &str, cancel: &AtomicBool) -> Option<Vec<u8>> {
-    capture(
-        Command::new("curl").args([
-            "--disable",
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--max-time",
-            "4",
-            "--proto",
-            "=https",
-            "--user-agent",
-            "dogit",
-            url,
-        ]),
-        cancel,
-    )
+    let mut command = Command::new("curl");
+    command.args([
+        "--disable",
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "4",
+        "--proto",
+        "=https",
+        "--user-agent",
+        "dogit",
+        url,
+    ]);
+    capture(command, cancel)
 }

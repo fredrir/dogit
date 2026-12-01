@@ -172,7 +172,7 @@ impl App {
                     tone: view::Tone::Attention,
                 })
         };
-        let reduced_motion = ui_terminal::reduced_motion_requested("DOGIT_REDUCED_MOTION");
+        let reduced_motion = crate::terminal::reduced_motion();
         let toast = self
             .operation
             .as_ref()

@@ -1,4 +1,4 @@
-use ui_theme::Color;
+use crate::theme::Color;
 
 use super::{Style, color_depth};
 

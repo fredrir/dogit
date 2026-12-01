@@ -62,7 +62,7 @@ impl App {
         &mut self,
         action: Action,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         if matches!(action, Action::Commit | Action::Compose) && self.staged_count == 0 {
             return Ok(());
@@ -95,8 +95,8 @@ impl App {
             Action::Edit if self.view.workspace == Workspace::Changes => {
                 let path = match target { Some(Target::Path(path, _)) => self.repo.root.join(path), _ => return Ok(()) };
                 self.prepare("Open editor", move |repo| {
-                    let mut command = repo.command(&CommandSpec::new("Editor", ["var", "GIT_EDITOR"]));
-                    let output = crate::process::capture(&mut command, None, None).map_err(|error| error.to_string())?;
+                    let command = repo.command(&CommandSpec::new("Editor", ["var", "GIT_EDITOR"]));
+                    let output = crate::process::capture(command, None, None).map_err(|error| error.to_string())?;
                     if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned()); }
                     let editor = String::from_utf8(output.stdout).map_err(|error| error.to_string())?.trim().to_owned();
                     if editor.is_empty() { return Err("No editor configured".into()); }
@@ -149,7 +149,7 @@ impl App {
                 }
             }
             Action::Compose => {
-                self.dialog = Some(Dialog::Compose { editor: ui_widgets::EditorBuffer::default(), amend: None });
+                self.dialog = Some(Dialog::Compose { editor: crate::editor::EditorBuffer::default(), amend: None });
                 self.view.overlay_scroll.editor = 0;
             },
             Action::Commit => self.prepare("Commit", |repo| {
@@ -383,14 +383,14 @@ impl App {
         self.dialog = Some(Dialog::Input {
             prompt,
             title: title.into(),
-            editor: ui_widgets::EditorBuffer::new(value),
+            editor: crate::editor::EditorBuffer::new(value),
         });
     }
 
     pub(super) fn open_actions(&mut self) {
         self.view.overlay_scroll.editor = 0;
         self.dialog = Some(Dialog::Actions {
-            editor: ui_widgets::EditorBuffer::default(),
+            editor: crate::editor::EditorBuffer::default(),
             selected: 0,
         });
     }
@@ -398,7 +398,7 @@ impl App {
     pub(super) fn enter(
         &mut self,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         if self.branch_panel_focused() {
             self.open_branch_commit();
@@ -439,7 +439,7 @@ impl App {
         &mut self,
         key: KeyEvent,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         let Some(mut dialog) = self.dialog.take() else {
             return Ok(());

@@ -60,7 +60,7 @@ enum Prompt {
 enum Dialog {
     Error {
         title: String,
-        editor: ui_widgets::EditorBuffer,
+        editor: crate::editor::EditorBuffer,
     },
     Inspect {
         message: String,
@@ -68,16 +68,16 @@ enum Dialog {
         loading: bool,
     },
     Compose {
-        editor: ui_widgets::EditorBuffer,
+        editor: crate::editor::EditorBuffer,
         amend: Option<String>,
     },
     Input {
         prompt: Prompt,
         title: String,
-        editor: ui_widgets::EditorBuffer,
+        editor: crate::editor::EditorBuffer,
     },
     Actions {
-        editor: ui_widgets::EditorBuffer,
+        editor: crate::editor::EditorBuffer,
         selected: usize,
     },
     Confirm {
@@ -92,7 +92,7 @@ enum Dialog {
 }
 
 impl Dialog {
-    fn editor(&self) -> Option<&ui_widgets::EditorBuffer> {
+    fn editor(&self) -> Option<&crate::editor::EditorBuffer> {
         match self {
             Self::Error { editor, .. }
             | Self::Compose { editor, .. }
@@ -443,7 +443,7 @@ struct App {
     revision_paths: Vec<PathBuf>,
     copy_ack: Option<Instant>,
     clipboard_worker: Option<Worker<Result<Option<String>, String>>>,
-    waker: Option<ui_terminal::InputWake>,
+    waker: Option<crate::terminal::InputWake>,
     snapshot_worker: Worker<Result<Data, String>>,
     content_worker: Worker<Result<preview::Loaded, String>>,
     content_cache: Arc<std::sync::Mutex<preview::Cache>>,
@@ -465,7 +465,7 @@ struct App {
     drag_offset: i16,
     divider_click: Option<Instant>,
     geometry: Option<Geometry>,
-    mouse_capture: ui_terminal::MouseCapture,
+    mouse_capture: crate::terminal::MouseCapture,
     scroll: scroll::Scroll,
 }
 
@@ -580,12 +580,12 @@ impl App {
             drag_offset: 0,
             divider_click: None,
             geometry: None,
-            mouse_capture: ui_terminal::MouseCapture::Enabled,
+            mouse_capture: crate::terminal::MouseCapture::Enabled,
             scroll: scroll::Scroll::default(),
         }
     }
 
-    fn set_waker(&mut self, wake: ui_terminal::InputWake) {
+    fn set_waker(&mut self, wake: crate::terminal::InputWake) {
         self.snapshot_worker.set_waker(wake.clone());
         self.content_worker.set_waker(wake.clone());
         self.image.set_waker(wake.clone());
@@ -775,7 +775,7 @@ impl App {
                 Ok(Prepared::Amend { oid, message }) => {
                     self.operation = None;
                     self.dialog = Some(Dialog::Compose {
-                        editor: ui_widgets::EditorBuffer::new(&message),
+                        editor: crate::editor::EditorBuffer::new(&message),
                         amend: Some(oid),
                     });
                     self.view.overlay_scroll.editor = 0;
@@ -1029,8 +1029,8 @@ impl App {
         self.notification = None;
         match result {
             Err(detail) => {
-                let mut editor = ui_widgets::EditorBuffer::new(&detail);
-                editor.move_cursor(ui_widgets::EditMotion::Start, false, 72);
+                let mut editor = crate::editor::EditorBuffer::new(&detail);
+                editor.move_cursor(crate::editor::EditMotion::Start, false, 72);
                 self.dialog = Some(Dialog::Error {
                     title: format!("{} failed", notification::capitalize(label)),
                     editor,
@@ -1719,21 +1719,21 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
     let repo = Repo::open(directory).map_err(|error| error.to_string())?;
     let mut app = App::new(repo, start);
     if !mouse {
-        app.mouse_capture = ui_terminal::MouseCapture::Disabled;
+        app.mouse_capture = crate::terminal::MouseCapture::Disabled;
     }
-    let mut signals = Some(ui_terminal::SignalGuard::new().map_err(|error| error.to_string())?);
+    let mut signals = Some(crate::terminal::SignalGuard::new().map_err(|error| error.to_string())?);
     let mut terminal =
         Some(crate::session::Session::new(app.mouse_capture).map_err(|error| error.to_string())?);
     app.history
         .set_image_picker(crate::commit::avatar::picker());
-    let input = ui_terminal::Input::new().map_err(|error| error.to_string())?;
+    let input = crate::terminal::Input::new().map_err(|error| error.to_string())?;
     app.set_waker(input.waker());
     app.refresh();
     let mut last_frame = Instant::now() - scroll::FRAME;
     let mut toast_was_visible = false;
     let mut toast_was_animated = false;
     let mut queued = None;
-    while !app.quit && !ui_terminal::termination_requested() {
+    while !app.quit && !crate::terminal::termination_requested() {
         app.collect();
         if let Some(prepared) = app.prepared.take() {
             app.handoff(prepared, &mut terminal, &mut signals)?;
@@ -1761,7 +1761,7 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                 )
                 .map_err(|error| error.to_string())?;
         }
-        let reduced_motion = ui_terminal::reduced_motion_requested("DOGIT_REDUCED_MOTION");
+        let reduced_motion = crate::terminal::reduced_motion();
         let scrolling = app.animate_scroll(reduced_motion);
         let tree_animated = app.animate_tree(Instant::now(), reduced_motion);
         let toast = app.toast(reduced_motion);
@@ -1807,17 +1807,17 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
         for index in 0..128 {
             let batchable = app.batchable_input(&waited);
             match waited {
-                ui_terminal::Waited::Event(Event::Key(key))
+                crate::terminal::Waited::Event(Event::Key(key))
                     if key.kind != KeyEventKind::Release =>
                 {
                     app.key(key, &mut terminal, &mut signals)?
                 }
-                ui_terminal::Waited::Event(Event::Mouse(mouse))
-                    if app.mouse_capture == ui_terminal::MouseCapture::Enabled =>
+                crate::terminal::Waited::Event(Event::Mouse(mouse))
+                    if app.mouse_capture == crate::terminal::MouseCapture::Enabled =>
                 {
                     app.mouse(mouse, &mut terminal, &mut signals)?
                 }
-                ui_terminal::Waited::Event(Event::Resize(_, _)) => {
+                crate::terminal::Waited::Event(Event::Resize(_, _)) => {
                     app.reset_scrollbar();
                     app.view.divider_hover_row = None;
                     app.dragging = false;
@@ -1827,16 +1827,16 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                         app.load_content(false);
                     }
                 }
-                ui_terminal::Waited::Event(Event::FocusGained) => app.refresh(),
-                ui_terminal::Waited::Event(Event::FocusLost) => {
+                crate::terminal::Waited::Event(Event::FocusGained) => app.refresh(),
+                crate::terminal::Waited::Event(Event::FocusLost) => {
                     app.reset_scrollbar();
                     app.view.divider_hover_row = None;
                     app.dragging = false;
                     app.view.divider_hovered = false;
                     app.dirty = true;
                 }
-                ui_terminal::Waited::Event(Event::Paste(text)) => app.paste(&text),
-                ui_terminal::Waited::HangUp => app.quit = true,
+                crate::terminal::Waited::Event(Event::Paste(text)) => app.paste(&text),
+                crate::terminal::Waited::HangUp => app.quit = true,
                 _ => {}
             }
             if !batchable || app.quit || index == 127 || burst.elapsed() >= Duration::from_millis(2)

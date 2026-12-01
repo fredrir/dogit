@@ -338,7 +338,7 @@ impl Repo {
             "--path-format=absolute",
             "--show-toplevel",
         ]);
-        let root = path_from_bytes(trim_newline(&capture(&mut command, None)?))?;
+        let root = path_from_bytes(trim_newline(&capture(command, None)?))?;
         let mut repo = Self {
             root,
             git_dir: PathBuf::new(),
@@ -383,7 +383,7 @@ impl Repo {
         let mut spec = CommandSpec::new("Read repository", args);
         spec.mutates = false;
         spec.literal_paths = true;
-        capture(&mut self.command(&spec), self.cancellation.as_deref())
+        capture(self.command(&spec), self.cancellation.as_deref())
     }
 
     pub fn snapshot(&self) -> Result<Snapshot, GitError> {
@@ -529,7 +529,7 @@ impl Repo {
         revisions: Vec<String>,
         ordered: bool,
         page_size: usize,
-        wake: Option<ui_terminal::InputWake>,
+        wake: Option<crate::terminal::InputWake>,
     ) -> CommitStream {
         CommitStream::start(self, revisions, ordered, page_size, wake)
     }
@@ -1463,7 +1463,7 @@ fn validate_path(path: &Path) -> Result<(), GitError> {
     Ok(())
 }
 
-fn capture(command: &mut Command, cancellation: Option<&AtomicBool>) -> Result<Vec<u8>, GitError> {
+fn capture(command: Command, cancellation: Option<&AtomicBool>) -> Result<Vec<u8>, GitError> {
     let output = crate::process::capture(command, cancellation, None)?;
     if !output.status.success() {
         let message = text(&output.stderr).trim().to_owned();

@@ -112,7 +112,7 @@ pub(super) fn render(buffer: &mut Buffer, area: Rect, toast: &ToastView<'_>) {
         .render(card, &mut painted);
     let phase = (toast.animation_elapsed().as_millis() / 80) as u64;
     let symbol = if toast.loading {
-        ui_progress::Spinner::Braille.frame(phase, !toast.reduced_motion)
+        spinner(phase, toast.reduced_motion)
     } else {
         "✓"
     };
@@ -161,4 +161,12 @@ pub(super) fn render(buffer: &mut Buffer, area: Rect, toast: &ToastView<'_>) {
             }
         }
     }
+}
+
+fn spinner(phase: u64, reduced_motion: bool) -> &'static str {
+    const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    if reduced_motion {
+        return "◌";
+    }
+    FRAMES[phase as usize % FRAMES.len()]
 }

@@ -12,9 +12,9 @@ fn captured_output(mut output: std::fs::File) -> Result<String, String> {
 }
 
 fn execute_commit(repo: &Repo, spec: &CommandSpec) -> Result<String, String> {
-    let mut lookup = repo.command(&CommandSpec::new("Editor", ["var", "GIT_EDITOR"]));
+    let lookup = repo.command(&CommandSpec::new("Editor", ["var", "GIT_EDITOR"]));
     let configured =
-        crate::process::capture(&mut lookup, None, None).map_err(|error| error.to_string())?;
+        crate::process::capture(lookup, None, None).map_err(|error| error.to_string())?;
     if !configured.status.success() {
         return Err(String::from_utf8_lossy(&configured.stderr).into_owned());
     }
@@ -66,7 +66,7 @@ pub(super) fn execute_captured(
     use std::sync::atomic::Ordering;
     let mut details = Vec::new();
     for spec in specs {
-        if cancel.load(Ordering::Acquire) || ui_terminal::termination_requested() {
+        if cancel.load(Ordering::Acquire) || crate::terminal::termination_requested() {
             return Err("Operation interrupted".into());
         }
         let output = tempfile::tempfile().map_err(|error| error.to_string())?;
@@ -85,13 +85,15 @@ pub(super) fn execute_captured(
         } else {
             command.stdin(Stdio::null());
         }
-        let mut child = hostkit::process::ChildGroup::spawn_detached(&mut command)
+        let mut command = crate::process::session(command);
+        let mut child = command
+            .spawn()
             .map_err(|error| format!("{}: {error}", spec.label))?;
         let status = loop {
             if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
                 break status;
             }
-            if cancel.load(Ordering::Acquire) || ui_terminal::termination_requested() {
+            if cancel.load(Ordering::Acquire) || crate::terminal::termination_requested() {
                 return Err("Operation interrupted".into());
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -118,7 +120,7 @@ impl App {
         &mut self,
         prepared: Prepared,
         terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<ui_terminal::SignalGuard>,
+        signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
         let label = self.operation.as_ref().map_or_else(
             || "Git operation".into(),
@@ -126,11 +128,8 @@ impl App {
         );
         drop(terminal.take());
         drop(signals.take());
-        let handoff_signals = ui_terminal::SignalGuard::with_options(ui_terminal::SignalOptions {
-            reraise_on_drop: false,
-            ..Default::default()
-        })
-        .map_err(|error| error.to_string())?;
+        let handoff_signals =
+            crate::terminal::SignalGuard::handoff().map_err(|error| error.to_string())?;
         let result = (|| -> Result<String, String> {
             match prepared {
                 Prepared::Commit(spec) => execute_commit(&self.repo, &spec),
@@ -159,7 +158,7 @@ impl App {
             }
         })();
         drop(handoff_signals);
-        *signals = Some(ui_terminal::SignalGuard::new().map_err(|error| error.to_string())?);
+        *signals = Some(crate::terminal::SignalGuard::new().map_err(|error| error.to_string())?);
         *terminal = Some(
             crate::session::Session::new(self.mouse_capture).map_err(|error| error.to_string())?,
         );

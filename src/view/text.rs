@@ -143,7 +143,7 @@ fn parse_ansi_line(text: &str, preserve_colors: bool, tab_width: usize) -> Line<
                         } else {
                             codes[index] - 90 + 8
                         };
-                        current = current.fg(ui_theme::Color::Ansi(value as u8).ratatui());
+                        current = current.fg(theme::Color::Ansi(value as u8).ratatui());
                     }
                     31 | 91 => current = current.fg(foreground(Role::DiffRemoved)),
                     32 | 92 => current = current.fg(foreground(Role::DiffAdded)),
@@ -189,7 +189,7 @@ fn parse_ansi_line(text: &str, preserve_colors: bool, tab_width: usize) -> Line<
                         } else {
                             codes[index] - 100 + 8
                         };
-                        current = current.bg(ui_theme::Color::Ansi(value as u8).ratatui());
+                        current = current.bg(theme::Color::Ansi(value as u8).ratatui());
                     }
                     48 if codes.get(index + 1) == Some(&2) && codes.len() > index + 4 => {
                         if preserve_colors {
@@ -234,7 +234,7 @@ fn parse_ansi_line(text: &str, preserve_colors: bool, tab_width: usize) -> Line<
 }
 
 fn ansi_rgb(red: u16, green: u16, blue: u16) -> Color {
-    ui_theme::Color::Rgb(
+    theme::Color::Rgb(
         red.min(255) as u8,
         green.min(255) as u8,
         blue.min(255) as u8,

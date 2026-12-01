@@ -273,7 +273,7 @@ fn lane_style(lane: usize, node: bool) -> Style {
                 (u16::from(value) * 3 / 4) as u8
             }
         };
-        ui_theme::Color::Rgb(channel(r), channel(g), channel(b))
+        theme::Color::Rgb(channel(r), channel(g), channel(b))
             .at_depth(color_depth())
             .ratatui()
     };

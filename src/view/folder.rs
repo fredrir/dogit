@@ -50,23 +50,21 @@ pub(super) fn appearance(
         );
     }
     let background = match appearance.bg {
-        Some(Color::Rgb(r, g, b)) => Some([r, g, b]),
-        Some(Color::Indexed(index)) => ui_theme::Color::Ansi(index).rgb(),
-        _ => Palette::current().background(Role::Background).rgb(),
-    }
-    .unwrap_or([0; 3]);
+        Some(Color::Rgb(r, g, b)) => [r, g, b],
+        Some(Color::Indexed(index)) => theme::Color::Ansi(index).rgb(),
+        _ => theme::background(),
+    };
     let source = match appearance.fg {
-        Some(Color::Rgb(r, g, b)) => Some([r, g, b]),
-        Some(Color::Indexed(index)) => ui_theme::Color::Ansi(index).rgb(),
-        _ => palette().color(Role::Plain).rgb(),
-    }
-    .unwrap_or([192; 3]);
+        Some(Color::Rgb(r, g, b)) => [r, g, b],
+        Some(Color::Indexed(index)) => theme::Color::Ansi(index).rgb(),
+        _ => Role::Plain.color().rgb(),
+    };
     let blended: [u8; 3] = std::array::from_fn(|index| {
         (f64::from(background[index])
             + (f64::from(source[index]) - f64::from(background[index])) * visibility)
             .round() as u8
     });
-    let color = ui_theme::Color::Rgb(blended[0], blended[1], blended[2])
+    let color = theme::Color::Rgb(blended[0], blended[1], blended[2])
         .at_depth(color_depth())
         .ratatui();
     (icon, appearance.fg(color))

@@ -432,22 +432,21 @@ pub(super) fn directory_guide_style(background: Color) -> Style {
         return appearance;
     }
     let backdrop = match background {
-        Color::Rgb(r, g, b) => Some([r, g, b]),
-        Color::Indexed(index) => ui_theme::Color::Ansi(index).rgb(),
-        _ => Palette::current().background(Role::Background).rgb(),
-    }
-    .unwrap_or([0; 3]);
-    let border = palette().color(Role::Border).rgb().unwrap_or([128; 3]);
+        Color::Rgb(r, g, b) => [r, g, b],
+        Color::Indexed(index) => theme::Color::Ansi(index).rgb(),
+        _ => theme::background(),
+    };
+    let border = Role::Border.color().rgb();
     let channels: [u8; 3] = std::array::from_fn(|index| {
         (f64::from(backdrop[index]) * 0.55 + f64::from(border[index]) * 0.45).round() as u8
     });
-    appearance.fg(ui_theme::Color::Rgb(channels[0], channels[1], channels[2])
+    appearance.fg(theme::Color::Rgb(channels[0], channels[1], channels[2])
         .at_depth(color_depth())
         .ratatui())
 }
 
 pub(super) fn row_style(selected: bool, active: bool, hovered: bool) -> Style {
-    if !ui_theme::ColorMode::Auto.enabled(true) {
+    if !theme::color_enabled() {
         return style(Role::Plain).add_modifier(if active {
             Modifier::REVERSED
         } else if selected || hovered {
@@ -456,17 +455,14 @@ pub(super) fn row_style(selected: bool, active: bool, hovered: bool) -> Style {
             Modifier::empty()
         });
     }
-    let role = if active {
-        Role::Selection
-    } else if selected || hovered {
-        Role::Surface
-    } else {
+    if !active && !selected && !hovered {
         return style(Role::Plain);
-    };
-    let background = if color_depth() == ColorDepth::Ansi16 {
-        if active { Color::Blue } else { Color::DarkGray }
-    } else {
-        palette().background(role).ratatui()
+    }
+    let background = match (color_depth(), active) {
+        (ColorDepth::Ansi16, true) => Color::Blue,
+        (ColorDepth::Ansi16, false) => Color::DarkGray,
+        (depth, true) => theme::SELECTION.at_depth(depth).ratatui(),
+        (depth, false) => theme::SURFACE.at_depth(depth).ratatui(),
     };
     style(Role::Plain).bg(background)
 }

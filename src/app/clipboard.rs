@@ -19,11 +19,8 @@ impl App {
                 input.rewind().map_err(|error| error.to_string())?;
                 let mut command = Command::new("dclip");
                 command.stdin(Stdio::from(input));
-                let output = crate::process::capture(
-                    &mut command,
-                    Some(&cancel),
-                    Some(Duration::from_secs(5)),
-                );
+                let output =
+                    crate::process::capture(command, Some(&cancel), Some(Duration::from_secs(5)));
                 if output.is_ok_and(|output| output.status.success()) {
                     Ok(None)
                 } else {

@@ -3,6 +3,8 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use process_wrap::std::{CommandWrap, KillOnDrop, ProcessGroup, ProcessSession};
+
 pub(crate) struct Output<T> {
     pub status: ExitStatus,
     pub stdout: T,
@@ -10,7 +12,7 @@ pub(crate) struct Output<T> {
 }
 
 pub(crate) fn capture(
-    command: &mut Command,
+    command: Command,
     cancel: Option<&AtomicBool>,
     timeout: Option<Duration>,
 ) -> io::Result<Output<Vec<u8>>> {
@@ -22,7 +24,7 @@ pub(crate) fn capture(
 }
 
 pub(crate) fn stream<T>(
-    command: &mut Command,
+    mut command: Command,
     cancel: Option<&AtomicBool>,
     timeout: Option<Duration>,
     consume: impl FnOnce(BufReader<io::PipeReader>) -> io::Result<T>,
@@ -31,8 +33,12 @@ pub(crate) fn stream<T>(
     let (reader, writer) = io::pipe()?;
     let mut errors = tempfile::tempfile()?;
     command.stdout(writer).stderr(errors.try_clone()?);
-    let child = hostkit::process::ChildGroup::spawn(command);
-    command.stdout(Stdio::null()).stderr(Stdio::null());
+    let mut command = group(command);
+    let child = command.spawn();
+    command
+        .command_mut()
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     let mut child = child?;
     let finished = AtomicBool::new(false);
     let started = Instant::now();
@@ -42,17 +48,16 @@ pub(crate) fn stream<T>(
             loop {
                 check_cancel(cancel)?;
                 if let Some(status) = child.try_wait()? {
-                    child.terminate();
+                    // Kills members that outlive the leader and would hold the pipe open.
+                    let _ = child.start_kill();
                     return Ok(status);
                 }
                 if finished.load(Ordering::Acquire) {
-                    child.terminate();
                     return Err(io::Error::other(
                         "Output reader stopped before command completion",
                     ));
                 }
                 if timeout.is_some_and(|timeout| started.elapsed() >= timeout) {
-                    child.terminate();
                     return Err(io::Error::new(io::ErrorKind::TimedOut, "command timed out"));
                 }
                 std::thread::park_timeout(Duration::from_millis(5));
@@ -81,6 +86,18 @@ pub(crate) fn stream<T>(
         stdout,
         stderr,
     })
+}
+
+fn group(command: Command) -> CommandWrap {
+    let mut command = CommandWrap::from(command);
+    command.wrap(ProcessGroup::leader()).wrap(KillOnDrop);
+    command
+}
+
+pub(crate) fn session(command: Command) -> CommandWrap {
+    let mut command = CommandWrap::from(command);
+    command.wrap(ProcessSession).wrap(KillOnDrop);
+    command
 }
 
 pub(crate) fn check_cancel(cancel: Option<&AtomicBool>) -> io::Result<()> {

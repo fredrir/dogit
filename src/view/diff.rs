@@ -384,14 +384,9 @@ pub(super) fn highlight_selected_line(buffer: &mut Buffer, area: Rect) {
     let background = if color_depth() == ColorDepth::Ansi16 {
         Color::Blue
     } else {
-        palette().background(Role::Selection).ratatui()
+        theme::SELECTION.at_depth(color_depth()).ratatui()
     };
-    let appearance = if background == Color::Reset {
-        Style::default().add_modifier(Modifier::REVERSED)
-    } else {
-        Style::default().bg(background)
-    };
-    buffer.set_style(area, appearance);
+    buffer.set_style(area, Style::default().bg(background));
 }
 
 pub(super) fn content_line(

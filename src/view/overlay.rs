@@ -191,7 +191,7 @@ pub(super) fn render_overlay(
                 geometry,
                 "No error details available",
             );
-            let rows = ui_widgets::EditorLayout::new(&editor.value, usize::from(content.width))
+            let rows = crate::editor::EditorLayout::new(&editor.value, usize::from(content.width))
                 .rows
                 .len();
             let progress = format!(
@@ -424,7 +424,7 @@ fn render_editor(
     let value = editor.value.as_str();
     let cursor = editor.cursor;
     let selection = editor.selection.as_ref();
-    let layout = ui_widgets::EditorLayout::new(value, usize::from(content.width));
+    let layout = crate::editor::EditorLayout::new(value, usize::from(content.width));
     let (cursor_row, column) = layout.position(value, cursor);
     let total = layout.rows.len();
     let visible = usize::from(content.height);
@@ -445,9 +445,9 @@ fn render_editor(
         };
         let appearance = style(Role::Plain);
         let mut column = 0;
-        for (index, grapheme) in value[row.range.clone()].grapheme_indices(true) {
-            let start = row.range.start + index;
-            let length = ui_widgets::cell_width(grapheme, column);
+        for (index, grapheme) in value[row.clone()].grapheme_indices(true) {
+            let start = row.start + index;
+            let length = crate::editor::cell_width(grapheme, column);
             let selected = selection.is_some_and(|selected| {
                 start < selected.end && start + grapheme.len() > selected.start
             });
@@ -472,8 +472,8 @@ fn render_editor(
             column += length;
         }
         if column < usize::from(content.width)
-            && value.as_bytes().get(row.range.end) == Some(&b'\n')
-            && selection.is_some_and(|selected| selected.contains(&row.range.end))
+            && value.as_bytes().get(row.end) == Some(&b'\n')
+            && selection.is_some_and(|selected| selected.contains(&row.end))
         {
             put(
                 frame.buffer_mut(),

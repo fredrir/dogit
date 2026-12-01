@@ -1,5 +1,5 @@
 use super::*;
-use ui_widgets::{EditMotion as Motion, EditorBuffer};
+use crate::editor::{EditMotion as Motion, EditorBuffer};
 
 pub(super) fn copy_key(key: KeyEvent) -> bool {
     match key.code {
